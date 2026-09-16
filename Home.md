@@ -20,31 +20,38 @@ BossClaw 将求职过程中的重复整理工作集中到一个本地桌面应�
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | v2.4.0（桌面版，Windows 10/11 x64） |
+| 当前版本 | v2.5.3（正式安装包：Windows 10/11 x64；同版另附 Linux AppImage / deb / tar.gz 与 macOS 源码自构建档案） |
 | 技术栈 | Electron ^31 · React 18 · TypeScript · Vite 5 · Ant Design 5 · Zustand |
 | 许可 | Apache License 2.0 |
 | 代码位置 | `desktop-app/`（统一 Electron + React 应用，无需浏览器扩展） |
-| 内置浏览器 | Electron `<webview>` 默认加载 BOSS 直聘，登录态本地持久化免重复登录 |
+| 内置浏览器 | Electron `<webview>` 默认加载 BOSS 直聘；可选启用 猎聘 / 智联招聘 / 前程无忧（新标签页可选平台首页），登录态按平台本地持久化免重复登录 |
 | 数据存储 | 本地优先（localStorage / Zustand persist），零后端依赖 |
 
 ## 核心能力一览
 
 - **简历解析**：PDF / DOCX / TXT 本地解析（渲染进程内完成），`.doc` 旧格式给出转档提示
 - **AI 职业画像**：AI 生成 + 本地规则三级降级，结果可编辑
-- **AI 匹配与排序**：本地确定性多维匹配 + AI 结果融合（评分、决策、硬条件拦截、沟通草稿）；综合匹配度 / HR 活跃度 / 地点 / 薪资 / 新鲜度排序
+- **AI 匹配与排序**：岗位匹配由 AI 四层整体裁决给出档位分（评分 / 决策 / 硬条件拦截 / 沟通草稿）；综合匹配度 / HR 活跃度 / 地点 / 薪资 / 新鲜度排序
 - **定制简历**：输入岗位 JD 生成定制摘要 / 量化经历 / 求职信 / 技能缺口 / 优化建议，仅引用简历真实事实
-- **AI 技能体系**：内置 resume-profile / job-analysis / greetings / tailor-cv / great-resume / job-match 六技能，支持自定义技能导入 / 新建 / 删除
-- **定时任务**：按设定时刻（HH:mm + 星期）自动触发「投递 / 采集 / 备份」三类动作，心跳扫描 + 按时刻去重，最小化仍触发
+- **AI 技能体系**：内置 7 项技能（resume-profile / job-analysis / greetings / tailor-cv / jd-reading / great-resume / job-match），支持自定义技能导入 / 新建 / 删除
+- **多平台招聘**：在 BOSS 直聘基础上可选启用 猎聘 / 智联招聘 / 前程无忧 51Job——设置页启用与调整优先级、各平台独立登录态与每日配额（BOSS / 猎聘 / 前程无忧默认 120/日，智联 100/日），岗位卡片带平台标识（BOSS 绿 / 智联蓝 / 猎聘橙 / 前程无忧紫）
+- **定时任务**：按设定时刻（HH:mm + 星期）自动触发「投递 / 采集 / 备份」三类动作；每条任务可圈定目标平台并设单轮条数上限；「分批投递模板」一键创建 早/午/晚 三条任务；心跳扫描 + 按时刻去重，最小化仍触发
 - **本地备份**：`localStorage` 主存储，每 5 分钟脏检查写盘到可配置备份目录，主存储缺失自动回签恢复
 - **开机自启动**：设置页开关（Windows 登录项），配合定时任务后台自动运行
-- **自动沟通**：可选真实浏览器引擎（Camoufox），自动打开沟通窗口、输入并发送打招呼语，发送结果确认后才计成功
+- **自动沟通**：可选真实浏览器引擎（Camoufox）多平台批量沟通（BOSS 聊天 / 猎聘「聊一聊」App 招呼 / 智联·前程无忧投递简历），发送结果确认后才计成功，按平台优先级串行执行
 - **投递闭环**：工作台三栏（侧栏 + 消息进度 + 内置浏览器），手动 / 半自动投递，任务级进度 + 实时日志 + 失败恢复
+- **AI 匹配与评分**：岗位匹配为 AI 四层整体裁决（硬门槛 → 优先条件 → 职责信号 → 团队信号），一次给出 `fitLevel` 档位、**分数随档走、AI 分即最终分**（本地五维仅用于展示与 AI 不可用时兜底），入队门槛由设置页 `minQueueScore` 控制；工作台会话级去重 + 合并跳过日志
+- **方向智能校准**：投递方向支持 AI 生成 / 校准搜索关键词，含薪资校准模块与工作时间偏好，用于 AI 判断匹配与约束沟通内容
+- **多页浏览**：内置浏览器支持多标签 / 多页管理（browserRegistry）与窗口尺寸变化联动重绘，修复页面加载崩溃
+- **多平台采集层**：Python `camoufox/platforms/`（能力矩阵 / 三段骨架 / 注册表 / 词级断点续采）+ 内置浏览器多平台适配表（`platform-adapters.cjs`），非 BOSS 平台也能走内置浏览器做列表级采集；采集故障分「平台级 / 队列级」，队列级（风控 32·35·36、环境异常 37·38、未知码）整批中止交人工
+- **面试方式筛选**：设置页指定「线上 / 线下 / 不限」，「加入任务」时按岗位文本确定性识别（未明确披露 = 合格，不误杀），避免把打招呼配额花在冲突岗位上
+- **外部 Agent 通道**：应用内白名单控制桥（本地令牌鉴权、默认关闭，`start-bossclaw.cmd` 默认开启）+ `mcp/bossclaw-mcp` 零依赖 stdio MCP 服务器（8 工具 / 3 组）；**未配置 API Key 时可由在线外部 Agent 代答**（只搬运提示词与生成文本，发送类能力默认不开放）
 - **可选隐身增强**（默认关闭）：Camoufox（仅用原生内核，本地 Chrome/Edge 不可复用）/ CloakBrowser，**不绕过**验证码与账户验证
 
 ## 快速链接
 
 - [仓库 README](https://github.com/YanQuan-dozzy/Boss-Claw)（项目主页）
-- [下载安装](https://github.com/YanQuan-dozzy/Boss-Claw/releases/latest)（Windows 安装包）
+- [下载安装](https://github.com/YanQuan-dozzy/Boss-Claw/releases/latest)（Windows / Linux 安装包 + macOS 源码自构建档案）
 - [提交 Issue](https://github.com/YanQuan-dozzy/Boss-Claw/issues)（反馈问题请先阅读[常见问题](./FAQ)）
 
 > 想直接用？进入[快速开始](./Quick-Start)。

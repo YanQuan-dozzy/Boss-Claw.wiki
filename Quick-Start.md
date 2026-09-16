@@ -11,19 +11,22 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 操作系统 | Windows 10 / 11（x64） |
+| 操作系统 | Windows 10 / 11（x64）；Linux（x86_64 主流发行版）；macOS 10.15+（自构建） |
 | 内存 / 磁盘 | 常规桌面应用水平（约 1~2 GB 可用内存） |
 | Node.js | 仅源码构建需要：20+（推荐 22，`.nvmrc` 已固定） |
 | Python | 仅「隐身引擎」可选功能需要：3.10+ |
 
-> 官方发行版为 Windows；macOS / Linux 支持源码构建与打包（macOS 安装包需在 macOS 上构建），见[架构与开发](./Architecture-and-Development)。
+> 正式安装包覆盖 Windows（NSIS 安装版 + 绿色便携版）与 Linux（AppImage / deb / tar.gz）；macOS 提供源码自构建档案（dmg 只能在 macOS 上构建），详见[架构与开发](./Architecture-and-Development)。
 
 ---
 
 ## 二、方式一：下载安装（推荐）
 
-1. 打开 [Releases 页面](https://github.com/YanQuan-dozzy/Boss-Claw/releases/latest)，下载 `BossClaw-2.4.0-x64.exe`（NSIS 安装包）或 `BossClaw-2.4.0-portable.exe`（绿色便携版）。
-2. 双击安装，完成后从「开始菜单」启动 BossClaw。
+1. 打开 [Releases 页面](https://github.com/YanQuan-dozzy/Boss-Claw/releases/latest)，按平台下载：
+   - **Windows**：`BossClaw-2.5.3-x64.exe`（NSIS 安装包）或 `BossClaw-2.5.3-portable.exe`（绿色便携版）
+   - **Linux**：`BossClaw-2.5.3-x86_64.AppImage`（`chmod +x` 后直接运行）或 `.deb` / `.tar.gz`
+   - **macOS**：`BossClaw-2.5.3-mac.tar.gz` 源码自构建档案
+2. Windows 双击安装；Linux 用 `chmod +x` 后运行 AppImage 或 `sudo dpkg -i *.deb`。
 3. 首次启动进入「设置」页，按提示填写**求职条件**与 **AI API Key** 即可使用。
 
 > 安装包约几十 MB；仓库同时保留绿色便携版打包能力（见[架构与开发](./Architecture-and-Development)），解压即用、无需安装。
@@ -73,6 +76,7 @@ npm install          # 安装依赖（含 Electron 二进制）
 - 默认走**快速路径**：直接运行 `dist/` 最后一次构建产物（不启 Vite，启动最快）；若检测到源码有改动会自动先重建再启动。
 - `start-bossclaw.cmd --dev`：改用 Vite dev server（HMR，适合改代码时）。
 - `start-bossclaw.cmd --visible`：保留控制台窗口并输出日志（调试用），可叠加使用，如 `--dev --visible`。
+- `start-bossclaw.cmd --no-agent`：不开启本地 Agent 控制桥（默认开启 `--control-bridge`，供外部 Agent / MCP 读取状态与白名单动作）。
 
 **方式二：npm 命令（开发者）**
 
@@ -94,6 +98,7 @@ npm run dev:electron # 构建 renderer 并以 Electron 打开
    - 填写城市、求职类型、经验、学历、薪资条件
    - 填写自己的 AI API Key（预设 OpenAI / DeepSeek / 通义千问 / 智谱 GLM / 硅基流动 / 火山方舟，或自定义 OpenAI 兼容端点）
    - 点击「测试 AI 连接」并保存
+   - 可选：设置「推荐分门槛 / 最低入队分」（默认 75 / 60）与「面试方式筛选」（线上 / 线下 / 不限）
 2. **导入简历**（「简历中心」页）
    - 上传 PDF / DOCX / TXT，本地解析出可编辑原文并核对
    - `.doc` 旧格式会给出转档提示；解析失败时提供可操作的降级建议
@@ -103,9 +108,13 @@ npm run dev:electron # 构建 renderer 并以 Electron 打开
 4. **选择投递方向**（「投递方向」页）
    - 勾选准备投递的岗位方向，可修改搜索词、调整优先级、新增自定义方向
    - 系统只为**明确勾选并保存**的方向建立任务
-5. **（可选）定制简历**（「定制简历」页）
+5. **（可选）启用其他招聘平台**（「设置 → 招聘平台」）
+   - 只投 BOSS 直聘可跳过本步
+   - 需要猎聘 / 智联招聘 / 前程无忧时：勾选启用（至少保留一个平台）→ 调整平台优先级 → 配置各平台每日投递目标
+   - 登录：采集可用工作台内置浏览器扫码登录；**非 BOSS 平台的投递**（以及启用隐身引擎后的采集）需在「自动沟通」页完成对应平台 Camoufox 登录
+6. **（可选）定制简历**（「定制简历」页）
    - 粘贴目标岗位 JD，AI 生成定制摘要 / 量化经历 / 求职信 / 技能缺口 / 优化建议，仅引用简历真实事实
-6. **选择执行模式**（「工作台」页）
+7. **选择执行模式**（「工作台」页）
    - **人工确认**：AI 完成分析和草稿后，逐条检查、修改、决定是否继续（适合首次使用）
    - **半自动投递**：中栏批准岗位 → 浏览器跳转 → AI 草稿预填沟通框 → **用户点发送**
    - **自动辅助**：按匹配优先级依次投递 `approved_queue` 队列，失败自动暂停交人工核对
