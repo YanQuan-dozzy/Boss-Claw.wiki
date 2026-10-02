@@ -48,7 +48,7 @@
 | `jc:boss-login` | 检查各平台在「内置浏览器（工作台）」会话中的登录态（BOSS 读 wt2 cookie，返回 platforms 映射） |
 | `jc:boss-logout` | 退出指定平台的内置浏览器会话登录态 |
 | `jc:webview-input` | webview 真实键盘输入（CDP 等价） |
-| `jc:camoufox-*` | Camoufox Python 桥（status / search / send / login / logout / restart，按平台分发到 `camoufox/platforms/*`） |
+| `jc:camoufox-*` | Camoufox Python 桥（status / search / send / chat / chatWatch / login / logout / restart，按平台分发到 `camoufox/platforms/*`；`chatWatch` = 常驻 AI 跟聊会话监听，仅 BOSS） |
 | `jc:cloak-*` | CloakBrowser 隐身浏览器（启动 / 标签 / 输入 / health 健康检查，进程断开自动重启） |
 | `jc:bridge-control` | OpenClaw Node 桥启停 |
 | `jc:autostart-*` | 开机自启动（Windows 登录项 get / set） |
@@ -71,32 +71,32 @@
 
 ```
 Boss-claw/
-├── desktop-app/               当前主应用（Electron + React，v2.5.3）
+├── desktop-app/               当前主应用（Electron + React，v2.5.5）
 │   ├── electron/
 │   │   ├── main.cjs           主进程：单窗口 + webview + IPC + 子进程管理 + 备份目录/开机自启
 │   │   ├── control-bridge.cjs 本地控制桥（外部 Agent / MCP 用，127.0.0.1:17650，默认关闭）
 │   │   ├── preload/
 │   │   │   ├── app.cjs        主窗口安全接口（contextBridge）
-│   │   │   ├── webview.cjs    内置浏览器 guest 页采集 + 回传 + 真实输入（选择器全部取自适配表）
+│   │   │   ├── webview.cjs    内置浏览器 guest 页采集 + 回传 + 真实输入 + 非 BOSS 详情 JD 补齐（选择器全部取自适配表）
 │   │   │   └── platform-adapters.cjs  多平台 DOM 适配表（纯数据 + 纯函数，零 DOM 依赖，可 require 单测）
 │   │   └── cloakbrowser/
 │   │       ├── launcher.cjs   CloakBrowser 生命周期（启动/标签/CDP输入）
 │   │       └── cloakPreload.cjs
 │   ├── bridge/                OpenClaw Node 桥接后端（server.cjs + config.json）
 │   ├── camoufox/
-│   │   ├── camoufox_server.py 多平台调度基座（BOSS 采集/投递保留既有链路）
-│   │   └── platforms/         models.py / capabilities.py（能力矩阵）/ base.py（三段骨架唯一实现）/ registry.py / progress.py（词级断点续采）/ filters.py（条件码值映射唯一权威）/ common.py + 各平台差异声明
+│   │   ├── camoufox_server.py 多平台调度基座（BOSS 采集/投递保留既有链路 + `/chat-watch` 常驻 AI 跟聊会话监听）
+│   │   └── platforms/         models.py / capabilities.py（能力矩阵）/ base.py（三段骨架唯一实现）/ registry.py / progress.py（词级断点续采）/ filters.py（条件码值映射唯一权威）/ common.py + 各平台差异声明（搜索 URL 附加 / 投递 / 登录）
 │   ├── skills/                AI 技能库（SKILL.md 7 项：resume-profile / job-analysis / greetings / tailor-cv / jd-reading / great-resume / job-match）
 │   ├── src/
 │   │   ├── main.tsx / App.tsx / theme.ts / index.css
 │   │   ├── store/             useAppStore / useDataStore / useSettingsStore / useScheduleStore
-│   │   ├── lib/               storage / electronApi / bridgeClient / controlRuntime / localBackup / scheduler / bossclaw/*（platforms 平台注册与能力矩阵 / matching / fitLevel / profile / greetings / schoolTier / jobMatch / jobAssistant / jdCleaner / skills / agentAnswer / statsAggregate / interviewMode 等）
+│   │   ├── lib/               storage / electronApi / bridgeClient / controlRuntime / localBackup / scheduler / bossclaw/*（platforms 平台注册与能力矩阵 / platformUrls 各平台搜索 URL 构造 / matching / fitLevel / profile / greetings / schoolTier / jobMatch / jobExpiry 岗位过期判定 / jobAssistant / jdCleaner / docParser 旧版 .doc 解析 / skills / agentAnswer / statsAggregate / interviewMode 等）
 │   │   ├── components/        TitleBar / Sidebar / StatusBar / BrowserView / MarkdownView / feedback
 │   │   └── pages/             Home / Workbench / Resume / Directions / Tasks / ScheduleTasks / Stats / Assistant / OpenClaw / AutoChat / Settings
 │   ├── resources/             应用图标 + docs（「使用前必读」随包文档，extraResources）
 │   └── package.json           依赖与 scripts + electron-builder 打包目标
 ├── mcp/bossclaw-mcp/            外部 Agent 通道：零依赖 stdio MCP（8 工具 / 3 组，详见本文「七」）
-├── docs/                        **本地内部文档，未随仓库分发**（`.gitignore` 忽略；Wiki 页面的源文件在 `docs/wiki/`）
+├── docs/                        **本地内部文档，未随仓库分发**（`.gitignore` 忽略）
 ├── start-bossclaw.cmd         Windows 一键启动脚本（默认开启控制桥，`--dev` / `--visible` / `--no-agent`）
 ├── install-deps.cmd           依赖一键安装脚本
 ├── ATTRIBUTION.md / NOTICE    署名与 Apache-2.0 通知
@@ -138,12 +138,12 @@ npm run package:all        # 打包 Windows + Linux
 
 ```
 release/
-├── BossClaw-2.5.3-x64.exe        # Windows NSIS 安装包（推荐发行，最新 v2.5.3）
-├── BossClaw-2.5.3-portable.exe   # Windows 绿色便携版（无需安装、解压即用）
+├── BossClaw-2.5.5-x64.exe        # Windows NSIS 安装包（推荐发行，最新 v2.5.5）
+├── BossClaw-2.5.5-portable.exe   # Windows 绿色便携版（无需安装、解压即用）
 └── win-unpacked/                 # 解压目录（可手工分发）
 ```
 
-`npm run package:linux` 按 `build.linux.target` 产出 AppImage + deb（已发布的 v2.5.3 另附 `x64.tar.gz`；rpm / pacman 需自行向 target 补充目标后重新打包）；macOS 的 dmg / zip 受 electron-builder 限制只能在 macOS 上执行 `npm run package:mac` 构建（已发布的 `BossClaw-2.5.3-mac.tar.gz` 内含该版本的 `build-mac.sh` 源码打包脚本，`main` 分支已不再产出该档案）。
+`npm run package:linux` 按 `build.linux.target` 产出 AppImage + deb；macOS 的 dmg / zip 受 electron-builder 限制只能在 macOS 上执行 `npm run package:mac` 构建。**Linux / macOS 产物目前仍停留在 v2.5.3**（`BossClaw-2.5.3-x64.tar.gz` 内含该版本的 `build-mac.sh` 源码打包脚本，`main` 分支已不再产出该档案），需要新版本可在对应系统上从源码自行打包。
 
 ## 七、Agent 操作通道（外部 Agent → MCP → 应用）
 
@@ -185,8 +185,11 @@ python -m venv .venv
 - **能力矩阵双源同口径**：`camoufox/platforms/capabilities.py::PLATFORM_CAPABILITIES` ↔ `platforms.ts` 的 `PlatformMeta.capabilities`，**改动必须两处同步**；业务判定一律走 `platformSupports()`，**禁止硬编码 `platform === 'boss'`**；能力表只声明代码事实、不得虚报。
 - **采集层分层**：`camoufox/platforms/` 的搜索 / 投递 / 登录三段骨架唯一实现在 `base.py`；各平台文件只写「差异声明」（URL 构造、接口解析、DOM 选择器、按钮定位与确认）。断点续采**只做词级**（`(platform, city, keyword)`，TTL 24h，存 `~/.bossclaw/collection-progress.json`）——**页级断点禁止加回**（整批返回架构下会静默丢岗位），命中风控 `clear_combo` 后重头采，宁重复不遗漏。
 - **采集故障范围唯一权威 = `platforms.ts::collectFaultScope()`**：平台级（31 未登录 / 4xx·5xx）→ 后续平台继续；队列级（32·35·36 / 37·38 / **未知码 fail-safe**）→ 整批中止交人工。所有采集循环遇 `'abort'` 必须 break。
-- **内置浏览器多平台**：平台 DOM 差异唯一权威 = `electron/preload/platform-adapters.cjs`（零 DOM 依赖，**必须保持可 `require` 单测**），`webview.cjs` 禁再内联平台选择器；BOSS 是唯一「列表内联详情」形态，非 BOSS 只做**列表级**采集（详情 JD 由 Camoufox 链路补齐），且 `visual-collect` / `collect-control` **必须全平台注册**（漏注册 → 界面静默卡到 15 分钟兜底超时）。
-- **本地确定性规则模块**：`interviewMode.ts`（面试方式筛选，未披露 = 合格不误杀）、`schoolTier.ts`（校名披露，仅 985/211 写校名；只约束求职信）、`targetLocations.ts` + `targetLocationSync.ts`（设置页目标城市 ↔ 画像 `hardConstraints.locations` 同源）、`safety.ts`（`MAX_SAFE_DAILY=150`，**agent 不得修改**）。
+- **内置浏览器多平台**：平台 DOM 差异唯一权威 = `electron/preload/platform-adapters.cjs`（零 DOM 依赖，**必须保持可 `require` 单测**），`webview.cjs` 禁再内联平台选择器；BOSS 是唯一「列表内联详情」形态，非 BOSS 只做**列表级**采集，其详情 JD 由 `webview.cjs::enrichJobDetail()` 按能力表 `PLATFORM_DETAIL_API_FILL` 调**平台同源**通道补齐（智联 = 详情 JSON 接口、猎聘 = 同源 SSR 详情页 HTML；前程无忧暂无），**与是否安装 Camoufox 无关**；护栏：单次上限 300 条 / 连败 4 次熔断 / 失败保留卡片文本不丢岗位。且 `visual-collect` / `collect-control` **必须全平台注册**（漏注册 → 界面静默卡到 15 分钟兜底超时）。
+- **选择器口径铁律**：`[class*=...]` 属性子串匹配**区分大小写**；站点使用 CSS Modules 时类名常是驼峰语义名（如 `jobCardPcContainer` / `jobTitleBox`），写成连字符形式会 0 命中。**卡片选择器与「卡片容器归一」选择器必须同时改** —— 归一失配时 `closest()` 会越过卡片吸到外层容器，把整页 N 张卡**塌成 1 条候选**（不报错、类型检查照过）。这类故障用**离线 DOM 样本** + 纯函数单测复现，不要靠真实浏览器反复试（风控页会直接跳 about:blank）。jobId 提取统一走 `platform-adapters.cjs::jobIdFromUrl()`。
+- **工作台投递通道分派**：`Workbench.runNext` 只做「选岗位 + 预检 + 分派」，三条通道各自持有投递锁 —— ① 非 BOSS DOM（猎聘 / 智联 / 前程无忧，经 `platformApply()`）；② Camoufox（仅 BOSS，需在设置页开启「优先走隐身通道」）；③ BOSS DOM（默认）。非 BOSS 平台每日配额由「自动沟通」引擎按平台核算，工作台通道只做 BOSS 配额预检。
+- **AI 跟聊监听**（BOSS 专属）：Camoufox `/chat-watch` 用**单一常驻浏览器**停在 BOSS 会话页（`start` / `scan` / `open` / `send` / `stop`）；渲染层监听循环 2 分钟一轮、每轮 ≤6 会话、两次回复最小间隔 20s，与批量投递**共用 pacer 与冷却不变量**（批量投递运行时本轮监听让路）；HR 明确拒绝即收口该会话；回复只记 `replySentAt`，**不改 `sentAt`、不计入每日投递上限**。
+- **本地确定性规则模块**：`interviewMode.ts`（面试方式筛选，未披露 = 合格不误杀）、`jobExpiry.ts`（岗位过期判定：**仅当 JD 显式写出**截止日期时判定，无信号一律放行；新增硬约束必须**追加在规则数组末尾**，因为上层只取前 2 条生成拦截文案）、`schoolTier.ts`（校名披露，仅 985/211 写校名；只约束求职信）、`targetLocations.ts` + `targetLocationSync.ts`（设置页目标城市 ↔ 画像 `hardConstraints.locations` 同源）、`safety.ts`（`MAX_SAFE_DAILY=150`，**agent 不得修改**）。
 - **AI 调用与代答**：新增 AI 调用必须走 `llm.ts` 的 `callModel` / `cachedCallModel`；未配置 API Key 时的分支由 `agentAnswer.ts` 统一管辖（队列 / 心跳 / 超时 / 取消 / 统计），**只搬提示词与生成文本**，不得借该通道开放发送或投递能力。
 - 每日投递上限按平台独立计数（`platforms[k].dailyTarget`，0=不限，受平台侧上限与 `SAFETY_LIMITS.MAX_SAFE_DAILY` 收窄）；定时任务条目支持 `platforms?` / `limitPerRun?`（见 `useScheduleStore` / `scheduler.ts`），旧 `config.batchDelivery` 启动时一次性迁移为三条限量定时任务。
 - AI 技能层：技能开关 / 指令变化 → messages 变化 → AI 缓存 key 自动失效；自定义技能存 `userData/skills`（内置 `appPath/skills` 只读），IPC 白名单校验防路径穿越。
