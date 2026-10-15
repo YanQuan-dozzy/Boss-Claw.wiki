@@ -8,7 +8,7 @@
 
 | 层 | 技术 |
 | --- | --- |
-| 桌面框架 | Electron `^31` |
+| 桌面框架 | Electron `^42`（Chromium 148） |
 | 渲染层 | React 18 + TypeScript + Vite 5 |
 | UI 组件 | Ant Design 5 |
 | 状态管理 | Zustand（persist 中间件接 localStorage） |
@@ -16,7 +16,7 @@
 | 打包 | electron-builder（目标由 `desktop-app/package.json` 的 `build.*.target` 决定：Windows NSIS + 便携版 / Linux AppImage + deb / macOS dmg + zip） |
 | 支持平台 | BOSS 直聘 / 猎聘 / 智联招聘 / 前程无忧 51Job（`src/lib/bossclaw/platforms.ts` 平台注册层收口：元数据 / 投递语义 / 外部网申文案 / 阶段标签 / 每日上限 / **能力矩阵**；Camoufox 侧在 `camoufox/platforms/`，能力矩阵与 TS 侧**双源同口径**，判定统一走 `platformSupports()`） |
 | 可选桥接 | OpenClaw Node 服务（127.0.0.1:18765）、Camoufox Python 桥（127.0.0.1:18767） |
-| 外部 Agent 通道 | 本地控制桥 `electron/control-bridge.cjs`（127.0.0.1:17650，默认关闭）+ `mcp/bossclaw-mcp`（零依赖 stdio MCP，8 工具 / 3 组） |
+| 外部 Agent 通道 | 本地控制桥 `electron/control-bridge.cjs`（127.0.0.1:17650，默认关闭）+ `mcp/bossclaw-mcp`（零依赖 stdio MCP，9 工具 / 3 组） |
 
 ## 二、进程模型
 
@@ -71,7 +71,7 @@
 
 ```
 Boss-claw/
-├── desktop-app/               当前主应用（Electron + React，v2.5.5）
+├── desktop-app/               当前主应用（Electron + React，v2.5.7）
 │   ├── electron/
 │   │   ├── main.cjs           主进程：单窗口 + webview + IPC + 子进程管理 + 备份目录/开机自启
 │   │   ├── control-bridge.cjs 本地控制桥（外部 Agent / MCP 用，127.0.0.1:17650，默认关闭）
@@ -95,7 +95,7 @@ Boss-claw/
 │   │   └── pages/             Home / Workbench / Resume / Directions / Tasks / ScheduleTasks / Stats / Assistant / OpenClaw / AutoChat / Settings
 │   ├── resources/             应用图标 + docs（「使用前必读」随包文档，extraResources）
 │   └── package.json           依赖与 scripts + electron-builder 打包目标
-├── mcp/bossclaw-mcp/            外部 Agent 通道：零依赖 stdio MCP（8 工具 / 3 组，详见本文「七」）
+├── mcp/bossclaw-mcp/            外部 Agent 通道：零依赖 stdio MCP（9 工具 / 3 组，详见本文「七」）
 ├── docs/                        **本地内部文档，未随仓库分发**（`.gitignore` 忽略）
 ├── start-bossclaw.cmd         Windows 一键启动脚本（默认开启控制桥，`--dev` / `--visible` / `--no-agent`）
 ├── install-deps.cmd           依赖一键安装脚本
@@ -138,8 +138,8 @@ npm run package:all        # 打包 Windows + Linux
 
 ```
 release/
-├── BossClaw-2.5.5-x64.exe        # Windows NSIS 安装包（推荐发行，最新 v2.5.5）
-├── BossClaw-2.5.5-portable.exe   # Windows 绿色便携版（无需安装、解压即用）
+├── BossClaw-2.5.7-x64.exe        # Windows NSIS 安装包（推荐发行，最新 v2.5.7）
+├── BossClaw-2.5.7-portable.exe   # Windows 绿色便携版（无需安装、解压即用）
 └── win-unpacked/                 # 解压目录（可手工分发）
 ```
 
@@ -149,12 +149,13 @@ release/
 
 外部 Agent（MCP 客户端）通过仓库 `mcp/bossclaw-mcp`（零依赖标准 stdio）操作**已安装 / 正在运行的 BossClaw**：读实时状态、驱动白名单动作、截图，并在应用未配置 API Key 时**代答应用内的 AI 调用**。应用侧对应 `electron/control-bridge.cjs` + `src/lib/controlRuntime.ts`。
 
-- **工具分组（8 个 / 3 组）**：
+- **工具分组（9 个 / 3 组）**：
   - `runtime`（运行控制 3）：`bossclaw_app_start`（默认已装打包版，自动带 `--control-bridge`）/ `bossclaw_app_stop` / `bossclaw_app_status`
   - `control`（应用控制 2，需控制桥）：`bossclaw_app_state`（内存实时状态，支持 `path` 裁剪）/ `bossclaw_app_action`（白名单动作 + `screenshot`）
-  - `agent`（agent 代答 3，需控制桥）：`bossclaw_agent_tasks`（**领取即心跳**）/ `bossclaw_agent_submit` / `bossclaw_agent_cancel`
+  - `agent`（agent 代答 4，需控制桥）：`bossclaw_agent_tasks`（**领取即心跳**）/ `bossclaw_agent_submit` / `bossclaw_agent_cancel` / `bossclaw_agent_send`（**仅「全自动」模式下可用**的发送类能力，见下）
 - **控制桥默认关闭**：仅经 `BOSSCLAW_CONTROL=1` 或 `--control-bridge` 显式开启（显式关闭优先，`--no-control-bridge` / `--no-agent`；仓库根 `start-bossclaw.cmd` 启动默认开启）；仅监听 `127.0.0.1`，除 `/health` 外全部要求 `x-bossclaw-token`（随机生成，写 `userData/control-bridge.json`）；动作白名单唯一权威实现于 `src/lib/controlRuntime.ts`。
 - **发送类能力默认不开放**：`deliveryDraft` 只开沟通窗 + 预填草稿（**不发送**）；`deliverySendNow` 仅在用户于应用内开启全自动（`config.executionMode === 'auto'`）后生效，且必须复用应用自带安全投递引擎（招呼语非空 / 外部网申跳过 / 文字气泡确认 / 风控码立即停止交人工）。人工确认（`review`）模式下 Agent 只能草拟、不得自动发送。
+- **安全侧配置不可经控制桥改写（`controlRuntime.ts::CONFIG_DENY`）**：`model` / `pausedUntil` / `platforms` / `executionMode`，以及安全侧配置 `activeHours`（活跃时段）/ `batchRest`（批次休息）/ `requireSingleJobValidation` / `singleJobValidationCompletedAt`（首条验收）/ `maxDailySent` / `dailyTarget` 一律拒绝写入 —— 防 agent「关掉作息节奏 / 预置首条验收」绕过账号级护栏（对应审查 H-1 / C-1）；`uiClick` / `uiType` / `uiSubmit` 强制显式 `scope` 且拦截 app 作用域高危控件（H-2），浏览器导航仅限招聘平台白名单（M-35）。**本地桥（OpenClaw）**访问令牌同为**运行时随机生成**（`~/.bossclaw/bridge-token`，仅本机可读、`config.json` 不含硬编码令牌），并叠加 Origin / Host 白名单与常量时间比较（C-2 / L-4）。
 - **agent 代答（应用未配置 API Key 时）**：应用把「完整提示词 + 用途 + 是否要 JSON」放进本地待答队列并等待，外部 Agent 用自有模型作答后回填，应用按与真实模型调用**相同口径**解析并继续自身校验链；离线 / 超时（30~240s）/ 主动取消则回落应用内本地规则。
   - **在线判定靠心跳**：只认最近 **90s** 内有过 `bossclaw_agent_tasks` 调用（应用无法主动调用 stdio MCP）；首次任务只在心跳有效时入队。
   - **只搬运「提示词 ↔ 生成文本」**：回填内容仍要过事实与口吻、校名披露、招呼语长度截断等校验，不合规照样被本地规则替换 —— 这是预期行为。
@@ -187,7 +188,10 @@ python -m venv .venv
 - **采集故障范围唯一权威 = `platforms.ts::collectFaultScope()`**：平台级（31 未登录 / 4xx·5xx）→ 后续平台继续；队列级（32·35·36 / 37·38 / **未知码 fail-safe**）→ 整批中止交人工。所有采集循环遇 `'abort'` 必须 break。
 - **内置浏览器多平台**：平台 DOM 差异唯一权威 = `electron/preload/platform-adapters.cjs`（零 DOM 依赖，**必须保持可 `require` 单测**），`webview.cjs` 禁再内联平台选择器；BOSS 是唯一「列表内联详情」形态，非 BOSS 只做**列表级**采集，其详情 JD 由 `webview.cjs::enrichJobDetail()` 按能力表 `PLATFORM_DETAIL_API_FILL` 调**平台同源**通道补齐（智联 = 详情 JSON 接口、猎聘 = 同源 SSR 详情页 HTML；前程无忧暂无），**与是否安装 Camoufox 无关**；护栏：单次上限 300 条 / 连败 4 次熔断 / 失败保留卡片文本不丢岗位。且 `visual-collect` / `collect-control` **必须全平台注册**（漏注册 → 界面静默卡到 15 分钟兜底超时）。
 - **选择器口径铁律**：`[class*=...]` 属性子串匹配**区分大小写**；站点使用 CSS Modules 时类名常是驼峰语义名（如 `jobCardPcContainer` / `jobTitleBox`），写成连字符形式会 0 命中。**卡片选择器与「卡片容器归一」选择器必须同时改** —— 归一失配时 `closest()` 会越过卡片吸到外层容器，把整页 N 张卡**塌成 1 条候选**（不报错、类型检查照过）。这类故障用**离线 DOM 样本** + 纯函数单测复现，不要靠真实浏览器反复试（风控页会直接跳 about:blank）。jobId 提取统一走 `platform-adapters.cjs::jobIdFromUrl()`。
-- **工作台投递通道分派**：`Workbench.runNext` 只做「选岗位 + 预检 + 分派」，三条通道各自持有投递锁 —— ① 非 BOSS DOM（猎聘 / 智联 / 前程无忧，经 `platformApply()`）；② Camoufox（仅 BOSS，需在设置页开启「优先走隐身通道」）；③ BOSS DOM（默认）。非 BOSS 平台每日配额由「自动沟通」引擎按平台核算，工作台通道只做 BOSS 配额预检。
+- **工作台投递通道分派**：`Workbench.runNext` 只做「选岗位 + 预检 + 分派」，三条通道各自持有投递锁 —— ① 非 BOSS DOM（猎聘 / 智联 / 前程无忧，经 `platformApply()`）；② Camoufox（仅 BOSS，需在设置页开启「优先走隐身通道」）；③ BOSS DOM（默认）。非 BOSS 平台每日配额由「自动沟通」引擎按平台核算，工作台通道只做 BOSS 配额预检。**猎聘投递口径（v2.5.7）**：点「聊一聊」→ 校验草稿 / 会话未变 → **真实输入本岗位招呼语** → 发送 → 经只读模块 `electron/preload/liepin-im.cjs` 读取 IM 状态、确认**新增本人文字消息**才计成功（仅会话打开不计成功），webview（preload）与 Camoufox（Python）两通道同源。
+- **内置浏览器真实性（`stealth.cjs` + `TARGET_PROFILE`）**：`<webview>` 的 preload / `session.setPreloads` 都跑在隔离世界、改不了主世界 `navigator`，故反检测补丁以**源码字符串**导出、由主进程 `executeJavaScript` 注入主世界（`did-start-loading` + `dom-ready` 双时机 + 幂等守卫），可用 `BOSCLAW_STEALTH`（`off` / `only=a,b` / `skip=a,b`）单项开关；**一份 `TARGET_PROFILE` 同时驱动 `setUserAgent` / `webRequest.onBeforeSendHeaders` / 主世界补丁三处**（禁止各写一份，否则产生「JS 说一套、请求头说另一套」的新矛盾）；内置 11 类指纹自检探针 + 不变量断言，**改补丁后必跑**。内核升级 Electron 31 → 42（Chromium 126 → 148）后 UA / UA-CH 由内核真实产生，补丁从「伪造版本」退化为「只补真实缺口」；两处 API 适配：`console-message` 首参改对象（统一 `parseConsoleMessage()`）、`session.setPreloads` 弃用改 `registerPreloadScript`。
+- **输入通道收口与作息节奏**：BOSS 聊天链路改**真实事件优先 + 人类化鼠标轨迹**（把 `isTrusted:false` 的 `el.click()` / `dispatchEvent` 迁往真事件通道）；作息节奏唯一权威在 `src/lib/bossclaw/activityWindow.ts`（**活跃时段**默认 8:00–23:00 带 ±25 分钟每日抖动、**批次休息**默认每 15 个岗位休息 8–15 分钟），工作台与自动沟通两个引擎**同口径**，仅约束作业时间、**不改变**既有速率上限与安全不变量。
+- **工作台岗位「定制简历」**：`tailorJob.ts`（单岗位） / `tailorBatch.ts`（批量 / 迭代） + `TailorResultView` / `pages/JobAssistant.tsx`；主进程 `resume-pdf-batch.cjs` **独占写盘防竞态**（`wx` 打开 + 同名自动编号），草稿异常保留待人工核对；配套 `test:tailor-job` / `test:tailor-batch` / `test:tailor-iteration` 三支回归。
 - **AI 跟聊监听**（BOSS 专属）：Camoufox `/chat-watch` 用**单一常驻浏览器**停在 BOSS 会话页（`start` / `scan` / `open` / `send` / `stop`）；渲染层监听循环 2 分钟一轮、每轮 ≤6 会话、两次回复最小间隔 20s，与批量投递**共用 pacer 与冷却不变量**（批量投递运行时本轮监听让路）；HR 明确拒绝即收口该会话；回复只记 `replySentAt`，**不改 `sentAt`、不计入每日投递上限**。
 - **本地确定性规则模块**：`interviewMode.ts`（面试方式筛选，未披露 = 合格不误杀）、`jobExpiry.ts`（岗位过期判定：**仅当 JD 显式写出**截止日期时判定，无信号一律放行；新增硬约束必须**追加在规则数组末尾**，因为上层只取前 2 条生成拦截文案）、`schoolTier.ts`（校名披露，仅 985/211 写校名；只约束求职信）、`targetLocations.ts` + `targetLocationSync.ts`（设置页目标城市 ↔ 画像 `hardConstraints.locations` 同源）、`safety.ts`（`MAX_SAFE_DAILY=150`，**agent 不得修改**）。
 - **AI 调用与代答**：新增 AI 调用必须走 `llm.ts` 的 `callModel` / `cachedCallModel`；未配置 API Key 时的分支由 `agentAnswer.ts` 统一管辖（队列 / 心跳 / 超时 / 取消 / 统计），**只搬提示词与生成文本**，不得借该通道开放发送或投递能力。
