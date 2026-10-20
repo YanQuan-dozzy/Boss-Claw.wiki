@@ -467,7 +467,7 @@
 | 调整岗位入队分数线 | 设置 → 求职偏好 → 推荐分门槛（默认 75）/ 最低入队分（默认 60） |
 | 导出投递统计 | 数据统计 → 右上「导出」→ 岗位明细 CSV / 统计汇总 CSV / 统计报表 PDF |
 | 没配 API Key 也想用 AI | 开启本地 Agent 控制桥（`start-bossclaw.cmd` 默认开启）后由外部 Agent「代答」；否则自动回落本地规则 |
-| 让外部 Agent 读状态 / 驱动应用 | 见[架构与开发 · Agent 操作通道](./Architecture-and-Development)（`mcp/bossclaw-mcp`，**9 工具 / 3 组**） |
+| 让外部 Agent 读状态 / 驱动应用 | 见[架构与开发 · IPC 与外部通道](./Architecture-and-Development)（`mcp/bossclaw-mcp`，**9 工具 / 3 组**） |
 | 恢复失败的岗位 | 任务进度 → 重试 / 批准投递 |
 | 清理全部数据 | 设置 → 数据管理 → 清空全部数据（有二次确认） |
 | 换隐身引擎 | 设置 → 隐身引擎与桥接 → 底座引擎（WebView/CloakBrowser/Camoufox） |
