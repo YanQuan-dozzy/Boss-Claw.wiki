@@ -23,6 +23,7 @@
 | 运行环境 | Node.js **20+**（推荐 22，`.nvmrc` 固定） | 仅源码构建 / 打包需要 |
 | 可选引擎 | Python **3.10+**（Camoufox / Playwright） | 仅「隐身引擎」批量沟通需要；不装不影响内置浏览器链路 |
 | 数据 | localStorage，零后端 | 备份写盘由主进程完成；不依赖任何云服务 |
+| 语音 / 模拟面试 | `sherpa-onnx-node`（N-API 原生模块） + edge-tts | **依赖不再是「全纯 JS」**；语音模型不随包分发，运行时下载到 `<userData>/speech/models/` |
 
 > Electron 42 的两处 API 适配已收敛：`console-message` 首参改为对象（`parseConsoleMessage()`），`session.setPreloads/getPreloads` 改为 `registerPreloadScript`（旧接口保留双版本兼容）。升级评测见仓库 Issue / Release 记录。
 
@@ -32,7 +33,7 @@
 
 ```text
 ┌──────────────────────── 主进程 electron/main.cjs（CommonJS，Node 全权限） ────────────────────────┐
-│ 单窗口生命周期 · BrowserWindow + 内置 <webview> · 66 条白名单 IPC（safeHandle 包装）              │
+│ 单窗口生命周期 · BrowserWindow + 内置 <webview> · 112 条白名单 IPC（safeHandle 包装）              │
 │ 子进程管理：Camoufox（Python，127.0.0.1:18767）· CloakBrowser · OpenClaw Node 桥（127.0.0.1:18765）│
 │ 文件能力：PDF 打印、CSV/JSON 导出、备份、技能库读写、素材读取（全部经用户选择或白名单）              │
 │ 本地控制桥 control-bridge.cjs（127.0.0.1:17650，默认关闭，供外部 Agent / MCP 使用）                │
@@ -76,6 +77,11 @@ Boss-claw/
 │   ├── electron/
 │   │   ├── main.cjs                  主进程：窗口 / webview / IPC / 子进程 / 文件能力
 │   │   ├── control-bridge.cjs        本地控制桥（/health /state /action，默认关闭）
+│   │   ├── mockInterviewRepo.cjs     模拟面试：会话全量 + 轻量索引（可重建）
+│   │   ├── mockInterviewBankRepo.cjs 题库注册表 / 用户题库 / BM25 索引缓存
+│   │   ├── mockInterviewVoiceRepo.cjs + VoicePack.cjs  克隆音色仓库与音色包
+│   │   ├── speechService.cjs + speechWorker.cjs + speechInstall.cjs  本地 ASR/TTS 服务、模型下载
+│   │   ├── edgeTts.cjs               在线 TTS 通道
 │   │   ├── preload/
 │   │   │   ├── app.cjs               主窗口安全接口（IPC 白名单 + LLM 代理）
 │   │   │   ├── webview.cjs           guest 页采集 / 真实输入 / BOSS 投递状态机
@@ -89,15 +95,15 @@ Boss-claw/
 │   │   ├── camoufox_server.py        多平台调度基座（/search /send /login /chat-watch）
 │   │   ├── platforms/                base.py 三段骨架 + 各平台差异声明 + 能力/筛选码值
 │   │   └── tests/                    Playwright DOM 回归（聊天上下文、猎聘投递）
-│   ├── skills/                       AI 技能库（7 个 SKILL.md，只读随包）
-│   ├── resources/docs/               「使用前必读」等随包文档（extraResources）
+│   ├── skills/                       AI 技能库（9 个 SKILL.md，只读随包；含模拟面试出题 / 报告）
+│   ├── resources/                    随包资源（docs「使用前必读」/ bank 内置题库 / speech 语音配置）
 │   ├── scripts/                      回归脚本（见第十节）
 │   ├── src/
-│   │   ├── store/                    useAppStore / useDataStore / useSettingsStore / useScheduleStore / useRuntimeLogsStore / useAutoChatStore
+│   │   ├── store/                    useAppStore / useDataStore / useSettingsStore / useScheduleStore / useRuntimeLogsStore / useAutoChatStore / useMockInterviewStore / useBankStore
 │   │   ├── lib/                      storage / electronApi / bridgeClient / localBackup / scheduler / controlRuntime / browserRegistry
-│   │   ├── lib/bossclaw/             业务核心（模块地图见第四节）
-│   │   ├── components/               TitleBar / Sidebar / StatusBar / BrowserView / PlatformChip / MarkdownView
-│   │   └── pages/                    Home / Workbench / Resume / Directions / Tasks / ScheduleTasks / Stats / Assistant / OpenClaw / AutoChat / Settings
+│   │   ├── lib/bossclaw/             业务核心（模块地图见第四节）；模拟面试 = mockInterview* 全家桶
+│   │   ├── components/               TitleBar / Sidebar / StatusBar / BrowserView / PlatformChip / MarkdownView / MockBankPanel
+│   │   └── pages/                    Home / Workbench / Resume / Directions / Tasks / ScheduleTasks / Stats / Assistant / OpenClaw / AutoChat / MockInterview / Settings
 │   └── package.json                  依赖、scripts、electron-builder 配置
 ├── mcp/bossclaw-mcp/                 零依赖 stdio MCP 服务器（9 工具 / 3 组）
 ├── start-bossclaw.cmd                Windows 一键启动（默认开控制桥；--dev / --visible / --no-agent）
@@ -147,6 +153,8 @@ Boss-claw/
 | 本地备份 | `localBackup.ts` + `storage.ts::STORAGE_KEYS` / `BACKUP_KEYS` | 5 分钟脏检查；`STORAGE_KEYS` 是唯一登记表，`BACKUP_KEYS` 由 `backup` 标记派生 |
 | 作息保护（活跃时段 / 批次休息） | `activityWindow.ts` | 默认 8:00–23:00（±25 分钟抖动）、每 15 个岗位休 8–15 分钟；两引擎同口径；只约束时间，不改速率上限 |
 | 定制简历管线 | `tailorJob.ts` / `tailorBatch.ts` + `electron/resume-pdf-batch.cjs` | 单岗位 / 批量 / 迭代三档；批量 PDF 由主进程独占写盘（`wx` + 同名编号） |
+| 模拟面试出题 / 评分 | `mockInterviewEngine.ts` + `mockInterviewTypes.ts` | 两段式；模型只给档位，**分数由本地五维权重算**；N/A 不参与加权 |
+| 模拟面试题库 / 会话 | `electron/mockInterviewBankRepo.cjs` / `mockInterviewRepo.cjs` | 内置题库只读不复制；`index.json` 是派生缓存，可重建 |
 | 内置浏览器反检测 | `electron/preload/stealth.cjs` + `TARGET_PROFILE` | 一份画像驱动 UA / 请求头 / 主世界补丁；`BOSCLAW_STEALTH` 可逐项开关 |
 
 ---
@@ -330,11 +338,22 @@ JobAnalysis {
 - 批量导出 PDF 走主进程 `electron/resume-pdf-batch.cjs`，**独占写盘防竞态**（`wx` 打开 + 同名自动编号），草稿异常保留待人工核对。
 - 回归：`test:tailor-job` / `test:tailor-batch` / `test:tailor-iteration` 三支脚本。
 
+### 6.8 模拟面试（Phase 1）
+
+页面 `pages/MockInterview.tsx` + 引擎 `lib/bossclaw/mockInterviewEngine.ts`；输入 = 目标岗位 JD +（可选）简历原文。
+
+- **两段式出题**：阶段一按 JD 出基础题；**答完阶段一后**用你的回答生成针对性深挖题（阶段二），阶段二评分会参考简历原文。
+- **只记录、不逐题评分**：每题答完仅落库，**全部结束后一次性**出报告，避免「边答边被判分」影响临场状态。
+- **评分口径**：模型只给**档位**，分数由本地按五维权重计算 —— `relevance` / `evidence`（证据具体性，权重 0.25）/ `structure` / `depth` / `reflection`；**N/A 维度不参与加权、剩余权重按比例归一**（不按 0 分处理），同一份回答重算结果恒定。回答中引用的原句若**无法在你的回答里定位**，相关维度按「无证据」压分（防模型替你编造引用）。
+- **语音**：`mockInterviewRecorder.ts` 采集 → `mockInterviewAsr.ts` 调本地 ASR（`speechService.cjs`，`sherpa-onnx-node`，模型下载到 `<userData>/speech/models/`）；朗读走本地 TTS 或 `edgeTts.cjs` 在线通道（`<userData>/speech/settings.json` 里可切在线高音质档，默认关）；克隆音色由 `mockInterviewVoiceRepo.cjs` / `mockInterviewVoicePack.cjs` 管理。
+- **落盘**：会话 `<userData>/mock-interview/sessions/<id>.json`（全量）+ `index.json`（派生索引，损坏可扫目录重建）；题库 `<userData>/mock-interview/bank/banks.json` + `<bankId>.json` + `index.cache.json`（BM25 缓存，可删），内置题库只读 `<appPath>/resources/bank/zh-interview-small.json`、**不复制**到用户目录。
+- **IPC / 回归**：`jc:mock-interview-*` 共 46 条（会话 / 题库 / 语音 / ASR / TTS）；回归 `test:mock-interview`（评分）、`-tts`、`-asr`、`-clone`、`-delivery`、`-stream`，以及 `test:voice`、`test:edge-tts`。
+
 ---
 
 ## 七、IPC 与外部通道
 
-### 7.1 IPC（渲染层 ↔ 主进程，66 条白名单）
+### 7.1 IPC（渲染层 ↔ 主进程，112 条白名单）
 
 | 分组 | 代表通道 | 用途 |
 | --- | --- | --- |
@@ -346,6 +365,7 @@ JobAnalysis {
 | 技能 / 代理 | `jc:skills-*`、`jc:llm-proxy`、`jc:fetch-url` | 技能库读写、LLM 代理、跨域抓取 |
 | 备份 / 自启 | `jc:backup-*`、`jc:autostart-*` | 本地备份目录与写盘、Windows 登录项 |
 | 桥 | `jc:bridge-control`、`jc:bridge-token` | OpenClaw 桥启停、运行时令牌 |
+| 模拟面试 | `jc:mock-interview-*`（46 条） | 会话 / 题库 CRUD、题目导入、语音安装与状态、ASR / TTS、导出 |
 
 > **硬约束**：新增 `jc:` 通道必须同时加入 `preload/app.cjs::ALLOWED_IPC_CHANNELS`，否则运行时抛「拒绝非白名单 IPC 通道」。**不要**把安全敏感能力做成无白名单的通用 `invoke`。
 > 已知例外：`jc:save-pdf-batch*` 仍由 preload 直接 `invoke`，未过 `assertIpcChannel`（待统一，不应作为新通道的样板）。
@@ -439,6 +459,8 @@ npm run build              # tsc -b + vite build
 | `liepin-im-regression.mjs` | 猎聘 IM 发送与「新增本人消息」确认 |
 | `zhaopin-jd-regression.mjs` / `liepin-jd-regression.mjs` | 详情 JD 补齐与解析 |
 | `tailor-*-regression.mjs` | 定制简历（单岗位 / 批量 / 迭代）保真与结构 |
+| `mock-interview-*-regression.mjs` / `-smoke.mjs` | 模拟面试评分（同答重算恒定）、出题 / 深挖、ASR / TTS / 克隆音色、交付节奏 |
+| `voice-*-regression.mjs` / `edge-tts-*-regression.mjs` / `tts-*-regression.mjs` | 音色仓库与音色包、在线 TTS 协议、流式与 PCM 输出 |
 | `jsx-key-regression.mjs` / `humanize-regression.mjs` | UI key 与人类化行为 |
 
 Python 侧：
