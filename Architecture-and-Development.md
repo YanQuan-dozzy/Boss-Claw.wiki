@@ -1,7 +1,7 @@
 # 架构与开发
 
 > 面向想理解 BossClaw 内部结构、参与开发或排查线上问题的读者。
-> **文档基线**：`desktop-app/package.json` 的 `version = 2.5.7`（2026-10-13 发布），对应 `main` 分支实现；文中所有路径均相对仓库根目录。
+> **文档基线**：`desktop-app/package.json` 的 `version = 2.6.2`（2026-11-08 发布），对应 `main` 分支实现；文中所有路径均相对仓库根目录。
 > 只想使用？先看[快速开始](./Quick-Start)与[功能指南](./User-Guide)；安全边界见[安全与合规](./Safety-and-Compliance)。
 
 **读法建议**
@@ -17,7 +17,7 @@
 
 - [一、技术栈与运行环境](#一技术栈与运行环境)
 - [二、进程模型与信任边界](#二进程模型与信任边界)
-- [三、目录结构（v2.5.7）](#三目录结构v257)
+- [三、目录结构（v2.6.2）](#三目录结构v262)
 - [四、核心模块地图（唯一权威）](#四核心模块地图唯一权威)
 - [五、数据模型与持久化](#五数据模型与持久化)
   - [5.1 localStorage 键](#51-localstorage-键)
@@ -34,7 +34,7 @@
   - [6.7 定制简历管线](#67-定制简历管线)
   - [6.8 模拟面试](#68-模拟面试)
 - [七、IPC 与外部通道](#七ipc-与外部通道)
-  - [7.1 IPC（渲染层 ↔ 主进程，112 条白名单）](#71-ipc渲染层--主进程112-条白名单)
+  - [7.1 IPC（渲染层 ↔ 主进程，123 条白名单）](#71-ipc渲染层--主进程123-条白名单)
   - [7.2 本地控制桥（外部 Agent / MCP）](#72-本地控制桥外部-agent--mcp)
   - [7.3 MCP 服务器（9 工具 / 3 组）](#73-mcp-服务器9-工具--3-组)
 - [八、安全不变量（不可协商）](#八安全不变量不可协商)
@@ -72,7 +72,7 @@
 
 ```text
 ┌──────────────────────── 主进程 electron/main.cjs（CommonJS，Node 全权限） ────────────────────────┐
-│ 单窗口生命周期 · BrowserWindow + 内置 <webview> · 112 条白名单 IPC（safeHandle 包装）              │
+│ 单窗口生命周期 · BrowserWindow + 内置 <webview> · 123 条白名单 IPC（safeHandle 包装）              │
 │ 子进程管理：Camoufox（Python，127.0.0.1:18767）· CloakBrowser · OpenClaw Node 桥（127.0.0.1:18765）│
 │ 文件能力：PDF 打印、CSV/JSON 导出、备份、技能库读写、素材读取（全部经用户选择或白名单）              │
 │ 本地控制桥 control-bridge.cjs（127.0.0.1:17650，默认关闭，供外部 Agent / MCP 使用）                │
@@ -108,7 +108,7 @@
 
 ---
 
-## 三、目录结构（v2.5.7）
+## 三、目录结构（v2.6.2）
 
 ```text
 Boss-claw/
@@ -379,7 +379,7 @@ JobAnalysis {
 
 ### 6.8 模拟面试
 
-> 落地状态：2026-10-20 合入 `main`，**未包含在 v2.5.7 安装包**（该包 2026-10-14 构建）。
+> 落地状态：2026-10-20 合入 `main`，**v2.6.0 起随包发布**（v2.6.2 已包含 Phase 1–4B）；功能仍未经过完整测试，按「可自行试用」发布。
 
 页面 `pages/MockInterview.tsx` + 引擎 `lib/bossclaw/mockInterviewEngine.ts`；输入 = 目标岗位 JD +（可选）简历原文。
 
@@ -388,13 +388,13 @@ JobAnalysis {
 - **评分口径**：模型只给**档位**，分数由本地按五维权重计算 —— `relevance` / `evidence`（证据具体性，权重 0.25）/ `structure` / `depth` / `reflection`；**N/A 维度不参与加权、剩余权重按比例归一**（不按 0 分处理），同一份回答重算结果恒定。回答中引用的原句若**无法在你的回答里定位**，相关维度按「无证据」压分（防模型替你编造引用）。
 - **语音**：`mockInterviewRecorder.ts` 采集 → `mockInterviewAsr.ts` 调本地 ASR（`speechService.cjs`，`sherpa-onnx-node`，模型下载到 `<userData>/speech/models/`）；朗读走本地 TTS 或 `edgeTts.cjs` 在线通道（`<userData>/speech/settings.json` 里可切在线高音质档，默认关）；克隆音色由 `mockInterviewVoiceRepo.cjs` / `mockInterviewVoicePack.cjs` 管理。
 - **落盘**：会话 `<userData>/mock-interview/sessions/<id>.json`（全量）+ `index.json`（派生索引，损坏可扫目录重建）；题库 `<userData>/mock-interview/bank/banks.json` + `<bankId>.json` + `index.cache.json`（BM25 缓存，可删），内置题库只读 `<appPath>/resources/bank/zh-interview-small.json`、**不复制**到用户目录。
-- **IPC / 回归**：`jc:mock-interview-*` 共 46 条（会话 / 题库 / 语音 / ASR / TTS）；回归 `test:mock-interview`（评分）、`-tts`、`-asr`、`-clone`、`-delivery`、`-stream`，以及 `test:voice`、`test:edge-tts`。
+- **IPC / 回归**：`jc:mock-interview-*` 共 48 条（会话 / 题库 / 语音 / ASR / TTS）；回归 `test:mock-interview`（评分）、`-tts`、`-asr`、`-clone`、`-delivery`、`-stream`，以及 `test:voice`、`test:edge-tts`。
 
 ---
 
 ## 七、IPC 与外部通道
 
-### 7.1 IPC（渲染层 ↔ 主进程，112 条白名单）
+### 7.1 IPC（渲染层 ↔ 主进程，123 条白名单）
 
 | 分组 | 代表通道 | 用途 |
 | --- | --- | --- |
@@ -406,7 +406,7 @@ JobAnalysis {
 | 技能 / 代理 | `jc:skills-*`、`jc:llm-proxy`、`jc:fetch-url` | 技能库读写、LLM 代理、跨域抓取 |
 | 备份 / 自启 | `jc:backup-*`、`jc:autostart-*` | 本地备份目录与写盘、Windows 登录项 |
 | 桥 | `jc:bridge-control`、`jc:bridge-token` | OpenClaw 桥启停、运行时令牌 |
-| 模拟面试 | `jc:mock-interview-*`（46 条） | 会话 / 题库 CRUD、题目导入、语音安装与状态、ASR / TTS、导出 |
+| 模拟面试 | `jc:mock-interview-*`（48 条） | 会话 / 题库 CRUD、题目导入、语音安装与状态、ASR / TTS、导出 |
 
 > **硬约束**：新增 `jc:` 通道必须同时加入 `preload/app.cjs::ALLOWED_IPC_CHANNELS`，否则运行时抛「拒绝非白名单 IPC 通道」。**不要**把安全敏感能力做成无白名单的通用 `invoke`。
 > 已知例外：`jc:save-pdf-batch*` 仍由 preload 直接 `invoke`，未过 `assertIpcChannel`（待统一，不应作为新通道的样板）。
@@ -550,6 +550,7 @@ python -m unittest discover -s camoufox/tests -p "test_chat_context.py"
    日志出现 `resolved electronDist` 即命中；产物等价标准路径。
 2. **依赖三处一致**：`package.json` / `package-lock.json` / `node_modules`。当前锁为 Electron 42 / electron-builder 26；若 `npm ci` 后版本回退，先修 lock 再打包（否则会打出 Electron 31 的包）。
 3. **产物**：`release/BossClaw-<version>-x64.exe`、`BossClaw-<version>-portable.exe`、`win-unpacked/`。
+4. **模拟面试语音资源包与产物同页发布**：Kokoro / MeloTTS / SenseVoice / ZipVoice 四套资源与 `speech-packs.json`（体积 + sha256 清单）作为 Release 资产上传；应用内下载源是 sherpa-onnx 上游 / hf-mirror，根目录 `enable-speech-packs.cmd` 优先读取远端清单并逐个体积 / sha256 校验。离线安装用 `-SourceDir` 指向已下载归档目录，直链见[快速开始](./Quick-Start#模拟面试语音资源包可选)。
 
 ### 11.4 文档发布（Wiki）
 

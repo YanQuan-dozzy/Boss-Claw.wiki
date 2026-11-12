@@ -38,13 +38,34 @@
 ## 二、方式一：下载安装（推荐）
 
 1. 打开 [Releases 页面](https://github.com/YanQuan-dozzy/Boss-Claw/releases/latest)，按平台下载：
-   - **Windows（最新 v2.5.7）**：`BossClaw-2.5.7-x64.exe`（NSIS 安装包）或 `BossClaw-2.5.7-portable.exe`（绿色便携版）
-   - **Linux（最新产物 v2.5.3）**：`BossClaw-2.5.3-x86_64.AppImage`（`chmod +x` 后直接运行）或 `.deb` / `.tar.gz`
-   - **macOS（最新产物 v2.5.3）**：`BossClaw-2.5.3-mac.tar.gz` 源码自构建档案
+   - **Windows（最新 v2.6.2）**：`BossClaw-2.6.2-x64.exe`（NSIS 安装包）或 `BossClaw-2.6.2-portable.exe`（绿色便携版）
+   - **Linux（最新产物 v2.6.0）**：`BossClaw-2.6.0-x86_64.AppImage`（`chmod +x` 后直接运行）或 `.deb`
+   - **macOS（最新产物 v2.6.0）**：`BossClaw-2.6.0-mac.tar.gz` 源码自构建档案
 2. Windows 双击安装；Linux 用 `chmod +x` 后运行 AppImage 或 `sudo dpkg -i *.deb`。
 3. 首次启动进入「设置」页，按提示填写**求职条件**与 **AI API Key** 即可使用。
 
 > 安装包约几十 MB；仓库同时保留绿色便携版打包能力（见[架构与开发](./Architecture-and-Development)），解压即用、无需安装。
+> **Linux / macOS 用户**：v2.6.2 只重建了 Windows 产物，两个系统仍沿用 v2.6.0 资产；需要 v2.6.2 源码时在对应平台执行 `npm run package:linux` / `package:mac`。
+
+### 模拟面试语音资源包（可选）
+
+「模拟面试」的本地朗读 / 语音作答 / 克隆音色依赖四套资源包（共约 900MB），不随安装包分发。可以直接在应用内「设置 → 语音」点安装；国内下载慢或失败时，用下面的 Release 直链下载后离线安装：
+
+| 资源包 | 用途 | 体积 | 下载 |
+| --- | --- | --- | --- |
+| Kokoro 多语言（朗读，默认） | 题干 / 追问本地朗读，24kHz 多音色 | 359MB | [kokoro-multi-lang-v1_1.tar.gz](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/kokoro-multi-lang-v1_1.tar.gz) |
+| MeloTTS 中英（朗读，可选） | 44.1kHz 单女声，可与 Kokoro 并存 | 167MB | [vits-melo-tts-zh_en.tar.bz2](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/vits-melo-tts-zh_en.tar.bz2) |
+| SenseVoice 语音识别 | 语音作答的本地转写 | 240MB | [sensevoice-model.int8.onnx](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/sensevoice-model.int8.onnx) · [sensevoice-tokens.txt](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/sensevoice-tokens.txt) |
+| ZipVoice 克隆音色 | 3–10 秒参考音频零样本克隆 | 158MB | [zipvoice-clone-int8.tar.gz](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/zipvoice-clone-int8.tar.gz) |
+| 校验清单 | 版本 / 体积 / sha256 | 2KB | [speech-packs.json](https://github.com/YanQuan-dozzy/Boss-Claw/releases/download/v2.6.2/speech-packs.json) |
+
+下载后放在同一目录（SenseVoice 的 `.onnx` 与 `tokens.txt` 都要），执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\enable-speech-packs.ps1 -Packs all -SourceDir D:\downloads
+```
+
+也可以直接双击根目录 `enable-speech-packs.cmd` 在线安装（自动尝试加速镜像 + 断点续传 + sha256 校验）；装到 `%APPDATA%\BossClaw\speech\models`，与应用内「设置 → 语音」的状态一致。
 
 ---
 
@@ -138,7 +159,7 @@ npm run dev:electron # 构建 renderer 并以 Electron 打开
 
 > **投递节奏默认已按真人作息约束**：活跃时段默认 8:00–23:00（带每日抖动），另有「批次休息」（每 N 个岗位分钟级长休），非活跃时段自动暂停；可在「自动沟通 → 防封号节奏」调整或关闭，不影响既有速率上限与安全不变量。
 
-> **（可选）练一场面试**（`main` 已实现，**v2.5.7 安装包未包含**，需源码构建）：侧栏「模拟面试」→ 整段粘贴 JD（或从工作台岗位卡「面试」入口带入）→ 语音或文字作答（语音需先在「设置 → 语音」装语音识别包）→ 答完一次性出报告（五维加权 + 逐题改进建议）。
+> **（可选）练一场面试**（v2.6.0 起随包发布，v2.6.2 已包含；功能尚未完整测试）：侧栏「模拟面试」→ 整段粘贴 JD（或从工作台岗位卡「面试」入口带入）→ 语音或文字作答（语音需先在「设置 → 语音」装语音包，下载慢时见[模拟面试语音资源包](#模拟面试语音资源包可选)）→ 答完一次性出报告（五维加权 + 逐题改进建议）。
 
 ---
 

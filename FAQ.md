@@ -19,6 +19,7 @@
   - [Q8：自动沟通 / 自动辅助没发送成功？](#q8自动沟通--自动辅助没发送成功)
   - [Q9：隐身引擎报错「隐身引擎未就绪」？](#q9隐身引擎报错隐身引擎未就绪)
   - [Q10：CloakBrowser（隐身浏览器）下载慢 / 失败？](#q10cloakbrowser隐身浏览器下载慢--失败)
+  - [Q10-1：模拟面试语音包下载慢 / 失败？](#q10-1模拟面试语音包下载慢--失败)
 - [三、简历与数据](#三简历与数据)
   - [Q11：.doc 旧格式简历无法解析？](#q11doc-旧格式简历无法解析)
   - [Q12：数据存在哪里？如何备份 / 迁移？](#q12数据存在哪里如何备份--迁移)
@@ -126,6 +127,18 @@ v3 重建后首次启动会清空旧 `persist:bossclaw` 会话与 Camoufox 缓�
 
 首次启用时自动下载约 200MB 隐身 Chromium 到 `~/.cloakbrowser/` 并校验 Ed25519 签名。离线 / 受限环境可手动下载 `.zip` 后设置环境变量 `CLOAKBROWSER_BINARY_PATH` 指向本地二进制。
 
+### Q10-1：模拟面试语音包下载慢 / 失败？
+
+四套本地语音资源包（Kokoro 朗读 359MB / MeloTTS 朗读 167MB / SenseVoice 识别 240MB / ZipVoice 克隆 158MB）不随安装包分发，默认从应用内「设置 → 语音」下载。国内直连 GitHub 慢时：
+
+- 用仓库根目录 `enable-speech-packs.cmd`：自动尝试加速镜像 + 断点续传 + 体积与 sha256 校验；
+- 或从 [v2.6.2 Release](https://github.com/YanQuan-dozzy/Boss-Claw/releases/tag/v2.6.2) 直接下载对应文件（SenseVoice 需要 `.onnx` 与 `tokens.txt` 两个），放在同一目录后执行：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\enable-speech-packs.ps1 -Packs all -SourceDir D:\downloads
+  ```
+
+装到 `%APPDATA%\BossClaw\speech\models`，与应用内「设置 → 语音」显示的安装状态一致。完整直链表见[快速开始](./Quick-Start#模拟面试语音资源包可选)。
+
 ---
 
 ## 三、简历与数据
@@ -160,7 +173,7 @@ BossClaw 数据本地优先：AI 只调用**你自己配置的 Key**（OpenAI �
 
 先查看本 Wiki 与 [`desktop-app/README.md`](https://github.com/YanQuan-dozzy/Boss-Claw/blob/main/desktop-app/README.md)，再提交 [Issue](https://github.com/YanQuan-dozzy/Boss-Claw/issues)，请包含：
 
-- BossClaw 版本（桌面版 **v2.5.7**，最新正式安装包）
+- BossClaw 版本（桌面版 **v2.6.2**，最新正式安装包）
 - 操作系统与 Electron 版本
 - 出错步骤
 - **已隐藏隐私信息**的截图（请勿上传含真实简历、手机号、邮箱、身份证信息、API Key 的截图）
