@@ -319,7 +319,8 @@ JobAnalysis {
 ```
 
 - AI 分即最终分；本地唯一改分权是 `hardBlocks`（`score ≤ 35` 或 `reject`）。
-- AI 输出必须走 `llm.ts` 的 JSON 管线：`response_format: json_object` + prompt 含 `json` + **填充版样例** + `max_tokens`（≥2000，封顶 8192）；截断内容**不做宽松截尾修复**。
+- AI 输出必须走 `llm.ts` 的 JSON 管线：`response_format: json_object` + prompt 含 `json` + **填充版样例** + 输出长度上限（≥2000，封顶 8192）；截断内容**不做宽松截尾修复**。
+- 输出长度字段名由 `modelParams.ts` 按模型决定（`max_tokens` / `max_completion_tokens`）：gpt-5.x 起只认后者，写死旧字段会 400；服务端点名某字段不支持时按报错改写重发，结论在会话内记住。
 - 失败语义：`AI_EMPTY` / `AI_TRUNCATED` / `AI_INVALID_JSON` 由上层走本地规则兜底；AI 缺字段时**不回填本地候选**（除明确的兜底路径）。
 - 思考强度只由 `thinkingCapability.ts` 决定；未知模型一律不发思考参数（部分模型传 `disabled` 会 400）。
 
@@ -589,7 +590,8 @@ python -m venv .venv
 | 投递频率突然翻倍 | 某引擎自建了 `ActionPacer` | 全部改用 `sharedPacer()`；检查冷却是否被裸赋值覆盖 |
 | 触发风控后仍在投 | 冷却被新值缩短 | 冷却只走 `nextCooldownUntil` 单调合并；检查 `isLockedOut` 是否被绕过 |
 | AI 请求 400（思考参数） | 给不支持的模型发了 `thinking` | 查 `thinkingCapability.ts`；未验证模型一律 `unsupported` |
-| AI 返回半截 JSON 被当成功 | 截断后做了宽松截尾 | 只接受完整 JSON；`finish_reason=length` 抬 `max_tokens` 重试一次，仍失败抛 `AI_TRUNCATED` |
+| AI 请求 400（`Unsupported parameter: 'max_tokens'`） | 输出长度字段名与模型不匹配 | 查 `modelParams.ts`：gpt-5.x / gpt-6 / o 系列用 `max_completion_tokens`；纠偏重试已自动兜底，仍 400 说明是别的字段 |
+| AI 返回半截 JSON 被当成功 | 截断后做了宽松截尾 | 只接受完整 JSON；`finish_reason=length` 抬输出长度上限重试一次，仍失败抛 `AI_TRUNCATED` |
 | 外部 Agent 连不上（401） | 令牌文件不匹配 / 用了旧实例令牌 | 读 `<userData>/control-bridge.json` 的当前 token；确认没有第二个实例抢占端口 |
 | MCP 工具全部超时 | 应用未以 `--control-bridge` 启动，或渲染层未装控制运行时 | 用 `start-bossclaw.cmd` 启动；先跑 `bossclaw_app_status` |
 | 打包报 `Bad Gateway` 拉 Electron | app-builder 代理行为异常 | 用 `-c.electronDist=` 指向本地已下载 zip（见 11.3） |
